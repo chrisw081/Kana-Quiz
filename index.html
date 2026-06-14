@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kana Quizzer</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --primary-color: #4a90e2;
+            --success-color: #2ecc71;
+            --error-color: #e74c3c;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .quiz-container {
+            background-color: var(--card-bg);
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            padding: 30px;
+            width: 100%;
+            max-width: 450px;
+            text-align: center;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+            color: #666;
+            font-weight: 600;
+        }
+
+        .character-display {
+            font-size: 6rem;
+            font-weight: bold;
+            margin: 20px 0;
+            min-height: 140px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #2c3e50;
+        }
+
+        .type-indicator {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+        }
+
+        .type-hiragana { background-color: #ffeaa7; color: #d63031; }
+        .type-katakana { background-color: #81ecec; color: #0984e3; }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background-color: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            padding: 15px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        .btn:hover:not(:disabled) {
+            background-color: #e9ecef;
+            border-color: #dee2e6;
+            transform: translateY(-2px);
+        }
+
+        .btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn.correct {
+            background-color: var(--success-color) !important;
+            border-color: var(--success-color) !important;
+            color: white;
+        }
+
+        .btn.incorrect {
+            background-color: var(--error-color) !important;
+            border-color: var(--error-color) !important;
+            color: white;
+        }
+
+        .next-btn {
+            width: 100%;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 12px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: none;
+            transition: background 0.2s;
+        }
+
+        .next-btn:hover {
+            background-color: #357abd;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="quiz-container">
+        <div class="stats">
+            <span id="score-display">Score: 0/0</span>
+            <span id="streak-display">Streak: 0</span>
+        </div>
+
+        <div id="type-badge" class="type-indicator">Hiragana</div>
+        <div id="kana-char" class="character-display">あ</div>
+
+        <div class="options-grid" id="options-container">
+            <button class="btn" onclick="checkAnswer(this)">a</button>
+            <button class="btn" onclick="checkAnswer(this)">i</button>
+            <button class="btn" onclick="checkAnswer(this)">u</button>
+            <button class="btn" onclick="checkAnswer(this)">e</button>
+        </div>
+
+        <button id="next-button" class="next-btn" onclick="nextQuestion()">Next Character →</button>
+    </div>
+
+    <script>
+        // Full standard dataset for Hiragana and Katakana
+        const kanaData = [
+            { h: 'あ', k: 'ア', r: 'a' },   { h: 'い', k: 'イ', r: 'i' },   { h: 'う', k: 'ウ', r: 'u' },   { h: 'え', k: 'エ', r: 'e' },   { h: 'お', k: 'オ', r: 'o' },
+            { h: 'か', k: 'カ', r: 'ka' },  { h: 'き', k: 'キ', r: 'ki' },  { h: 'く', k: 'ク', r: 'ku' },  { h: 'け', k: 'ケ', r: 'ke' },  { h: 'こ', k: 'コ', r: 'ko' },
+            { h: 'さ', k: 'サ', r: 'sa' },  { h: 'し', k: 'シ', r: 'shi' }, { h: 'す', k: 'ス', r: 'su' },  { h: 'せ', k: 'セ', r: 'se' },  { h: 'そ', k: 'ソ', r: 'so' },
+            { h: 'た', k: 'タ', r: 'ta' },  { h: 'ち', k: 'チ', r: 'chi' }, { h: 'つ', k: 'ツ', r: 'tsu' }, { h: 'て', k: 'テ', r: 'te' },  { h: 'と', k: 'ト', r: 'to' },
+            { h: 'な', k: 'ナ', r: 'na' },  { h: 'に', k: 'ニ', r: 'ni' },  { h: 'ぬ', k: 'ヌ', r: 'nu' },  { h: 'ね', k: 'ネ', r: 'ne' },  { h: 'の', k: 'ノ', r: 'no' },
+            { h: 'は', k: 'ハ', r: 'ha' },  { h: 'ひ', k: 'ヒ', r: 'hi' },  { h: 'ふ', k: 'フ', r: 'fu' },  { h: 'へ', k: 'ヘ', r: 'he' },  { h: 'ほ', k: 'ホ', r: 'ho' },
+            { h: 'ま', k: 'マ', r: 'ma' },  { h: 'み', k: 'ミ', r: 'mi' },  { h: 'む', k: 'ム', r: 'mu' },  { h: 'め', k: 'メ', r: 'me' },  { h: 'も', k: 'モ', r: 'mo' },
+            { h: 'や', k: 'ヤ', r: 'ya' },                                  { h: 'ゆ', k: 'ユ', r: 'yu' },                                  { h: 'よ', k: 'ヨ', r: 'yo' },
+            { h: 'ら', k: 'ラ', r: 'ra' },  { h: 'り', k: 'リ', r: 'ri' },  { h: 'る', k: 'ル', r: 'ru' },  { h: 'れ', k: 'レ', r: 're' },  { h: 'ろ', k: 'ロ', r: 'ro' },
+            { h: 'わ', k: 'ワ', r: 'wa' },                                                                                                  { h: 'を', k: 'ヲ', r: 'wo' },
+            { h: 'ん', k: 'ン', r: 'n' }
+        ];
+
+        let score = 0;
+        let totalQuestions = 0;
+        let streak = 0;
+        let currentQuestion = null;
+        let answered = false;
+
+        function initQuiz() {
+            nextQuestion();
+        }
+
+        function nextQuestion() {
+            answered = false;
+            document.getElementById('next-button').style.display = 'none';
+            
+            // 1. Pick a random item from the list
+            const randomItem = kanaData[Math.floor(Math.random() * kanaData.length)];
+            // 2. Decide randomly between Hiragana (h) or Katakana (k)
+            const isHiragana = Math.random() < 0.5;
+            
+            currentQuestion = {
+                char: isHiragana ? randomItem.h : randomItem.k,
+                romaji: randomItem.r,
+                type: isHiragana ? 'Hiragana' : 'Katakana'
+            };
+
+            // Update UI elements
+            const typeBadge = document.getElementById('type-badge');
+            typeBadge.textContent = currentQuestion.type;
+            typeBadge.className = `type-indicator type-${currentQuestion.type.toLowerCase()}`;
+            document.getElementById('kana-char').textContent = currentQuestion.char;
+
+            // 3. Generate multiple choice options (1 correct + 3 random incorrect ones)
+            let options = [currentQuestion.romaji];
+            while (options.length < 4) {
+                const randomIncorrect = kanaData[Math.floor(Math.random() * kanaData.length)].r;
+                if (!options.includes(randomIncorrect)) {
+                    options.push(randomIncorrect);
+                }
+            }
+
+            // Shuffle options array
+            options.sort(() => Math.random() - 0.5);
+
+            // Populate choice buttons
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+            options.forEach(opt => {
+                const button = document.createElement('button');
+                button.className = 'btn';
+                button.textContent = opt;
+                button.onclick = function() { checkAnswer(this); };
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        function checkAnswer(selectedButton) {
+            if (answered) return; // Prevent clicking multiple times
+            answered = true;
+
+            totalQuestions++;
+            const selectedAnswer = selectedButton.textContent;
+            const buttons = document.querySelectorAll('.options-grid .btn');
+
+            if (selectedAnswer === currentQuestion.romaji) {
+                selectedButton.classList.add('correct');
+                score++;
+                streak++;
+            } else {
+                selectedButton.classList.add('incorrect');
+                streak = 0;
+                // Highlight the correct answer so the user learns
+                buttons.forEach(btn => {
+                    if (btn.textContent === currentQuestion.romaji) {
+                        btn.classList.add('correct');
+                    }
+                });
+            }
+
+            // Disable all buttons after choice
+            buttons.forEach(btn => btn.disabled = true);
+
+            // Update scoreboards
+            document.getElementById('score-display').textContent = `Score: ${score}/${totalQuestions}`;
+            document.getElementById('streak-display').textContent = `Streak: ${streak}`;
+
+            // Show next button
+            document.getElementById('next-button').style.display = 'block';
+        }
+
+        // Start the game on page load
+        window.onload = initQuiz;
+    </script>
+</body>
+</html>
